@@ -63,6 +63,7 @@ This project is based on the work of many contributors:
 
 - PHP 7.4+
 - [LibXL](http://www.libxl.com/) 3.6.0+ (tested through 5.3.1; commercial library, trial version available)
+- Platforms: CI builds and tests on Linux x86_64. The macOS instructions below and the Windows build (`config.w32`) have not been verified with LibXL 5.3.
 
 ## LibXL 5.3 features
 
@@ -213,6 +214,8 @@ echo "extension=excel.so" | sudo tee /etc/php/conf.d/excel.ini
 | Linux x86 | `lib` |
 
 #### 2c. Manual Build on macOS
+
+> Not yet verified with LibXL 5.3. Please report results, including `tests/161`–`168`, in an issue.
 
 Install prerequisites:
 
@@ -375,7 +378,7 @@ LibXL is a commercial library - see [libxl.com](http://www.libxl.com/) for licen
 
 - **Object invalidation:** `ExcelBook::load*()`, `clear()`, and a successful `deleteSheet()` invalidate all previously returned child objects; using one throws `ExcelException`. Fetch fresh objects from the book after these calls.
 - **Formulas:** LibXL stores only formulas, not calculated values. Open and save in Excel to calculate.
-- **Trial version:** Some features may be limited without a LibXL license.
+- **Trial version:** LibXL writes a banner into the first row and limits some reads. Tests that need a license skip themselves when `excel.license_name` and `excel.license_key` are not set.
 - **`make clean` deletes LibXL `.so` files:** The auto-generated Makefile runs `find . -name \*.so | xargs rm -f`, which recursively deletes all `.so` files — including `libxl/lib64/libxl.so` and others. If you store LibXL in the `libxl/` directory for Docker builds, avoid running `make clean` locally, or you will need to re-download the library.
 
 ## Links

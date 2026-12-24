@@ -30,19 +30,23 @@ LIBXL_LICENSE_NAME="Name" LIBXL_LICENSE_KEY="key" docker compose up php83
 ## Architecture
 
 ### Core Files
-- `excel.c` — основная реализация (7300+ строк): все классы, методы, константы
+- `excel.c` — основная реализация (9700+ строк): ExcelBook, ExcelSheet, ExcelFont, ExcelFormat, фильтры, константы
+- `excel_richstring.c`, `excel_formcontrol.c`, `excel_condformat.c`, `excel_coreprops.c`, `excel_table.c` — классы LibXL 3.9+/4.x/5.x
 - `php_excel.h` — заголовочный файл: макросы, структуры объектов, глобальные переменные модуля
 - `config.m4` — конфигурация сборки Unix/Linux
 
 ### Object Model
 
-6 классов с иерархией:
+Основные классы:
 - **ExcelBook** — рабочая книга (создание, загрузка, сохранение, шрифты, форматы, изображения)
 - **ExcelSheet** — лист (чтение/запись ячеек, форматирование, объединение, печать)
 - **ExcelFont** — шрифт (размер, цвет, стиль)
 - **ExcelFormat** — формат ячейки (выравнивание, границы, заливка)
 - **ExcelAutoFilter** — автофильтр (LibXL 3.7.0+)
 - **ExcelFilterColumn** — колонка фильтра (LibXL 3.7.0+)
+- **ExcelRichString**, **ExcelFormControl**, **ExcelConditionalFormat**, **ExcelConditionalFormatting**, **ExcelCoreProperties**, **ExcelTable** — LibXL 3.9.0–5.x
+
+Дочерние объекты хранят ссылку на книгу и её `generation`. `load*()`, `clear()` и `deleteSheet()` увеличивают `generation`, и старые объекты выбрасывают `ExcelException`.
 
 ### Memory Management Pattern
 
@@ -68,11 +72,15 @@ FORMAT_FROM_OBJECT(format, object)
 ```c
 #if LIBXL_VERSION >= 0x03070000  // AutoFilter, FilterColumn
 #if LIBXL_VERSION >= 0x03080000  // addPictureAsLink(), moveSheet()
+#if LIBXL_VERSION >= 0x05030000  // double font sizes, setLoadCallback(), row/colOutlineLevel()
+#if LIBXL_VERSION < 0x05030100   // обход неверного макроса xlSheetRemoveConditionalFormatting
 ```
+
+С 5.3.0 у функций размера шрифта поменялся ABI (`int` → `double`) без переименования символов. `MINIT` сравнивает `xlBookVersion()` с `LIBXL_VERSION`, и при несовместимой библиотеке `new ExcelBook()` выбрасывает `ExcelException`. Заголовки и библиотека должны быть из одного SDK.
 
 ## Testing
 
-Тесты в формате `.phpt` (101 файл в `tests/`). Структура:
+Тесты в формате `.phpt` (167 файлов в `tests/`). Тесты, которым нужна лицензия, подключают `tests/skipif_license.inc` и без лицензии пропускаются. CI проверяет лицензию и прогоняет LibXL 5.3.1, 5.3.0 и 5.2.0.1. Структура:
 ```
 --TEST--
 Description
@@ -102,4 +110,6 @@ excel.skip_empty = 0          ; 0=нет, 1=пропускать null, 2=+пус
 
 - Trial версия LibXL добавляет водяной знак в первую строку
 - Формулы хранятся без вычисленных значений (требуется пересчет в Excel)
+- Обработчик `setLoadCallback()` вызывается LibXL без пользовательских данных: книга определяется по текущему кадру PHP (`EX(This)`). `exit()` и fatal error внутри обработчика откладываются до возврата из LibXL (`EXCEL_LOAD_FINISH`)
+- Размеры шрифта ограничены диапазоном Excel 1–409
 - PHP 8 совместимость: `zend_object_alloc()`, `zval_ptr_dtor()`, `ZVAL_DEREF`

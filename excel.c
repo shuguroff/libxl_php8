@@ -214,6 +214,44 @@ static void excel_book_object_free_storage(zend_object *object)
 	}
 }
 
+/* The shared library cannot change while PHP runs, so MINIT checks it once,
+   before any request thread starts. An empty message means compatible. */
+static char php_excel_runtime_message[256];
+
+static void php_excel_format_version(char *buf, size_t len, int version)
+{
+	snprintf(buf, len, "%d.%d.%d", (version >> 24) & 0xFF, (version >> 16) & 0xFF, (version >> 8) & 0xFF);
+}
+
+static void php_excel_runtime_check(void)
+{
+	BookHandle book = xlCreateBook();
+
+	php_excel_runtime_message[0] = '\0';
+	if (book) {
+		int runtime = xlBookVersion(book);
+		const char *reason = NULL;
+		char runtime_str[32], header_str[32];
+
+		xlBookRelease(book);
+
+		/* LibXL 5.3 changed the font ABI without renaming its symbols. */
+		if ((runtime >= 0x05030000) != (LIBXL_VERSION >= 0x05030000)) {
+			reason = "the font ABI changed in 5.3.0";
+		/* Functions from newer headers are missing in an older library and abort PHP when called. */
+		} else if ((runtime & 0xFFFF0000) < (LIBXL_VERSION & 0xFFFF0000)) {
+			reason = "the library is older than the headers";
+		}
+		if (reason) {
+			php_excel_format_version(runtime_str, sizeof(runtime_str), runtime);
+			php_excel_format_version(header_str, sizeof(header_str), LIBXL_VERSION);
+			snprintf(php_excel_runtime_message, sizeof(php_excel_runtime_message),
+				"Incompatible LibXL %s for excel built with LibXL %s headers: %s. Rebuild excel with the installed LibXL headers and library.",
+				runtime_str, header_str, reason);
+		}
+	}
+}
+
 static zend_object *excel_object_new_book(zend_class_entry *class_type)
 {
 	excel_book_object *intern;
@@ -234,11 +272,10 @@ static zend_object *excel_object_new_book(zend_class_entry *class_type)
 #endif
 	intern->std.handlers = &excel_object_handlers_book;
 
-	/* LibXL 5.3 changed the font ABI without renaming its symbols. */
-	if (intern->book && (xlBookVersion(intern->book) >= 0x05030000) != (LIBXL_VERSION >= 0x05030000)) {
+	if (intern->book && php_excel_runtime_message[0]) {
 		xlBookRelease(intern->book);
 		intern->book = NULL;
-		zend_throw_exception(excel_ce_exception, "Incompatible LibXL font ABI. Rebuild excel with the installed LibXL headers and library.", 0);
+		zend_throw_exception(excel_ce_exception, php_excel_runtime_message, 0);
 	}
 
 	return &intern->std;
@@ -7340,7 +7377,11 @@ ZEND_END_ARG_INFO()
 #if LIBXL_VERSION >= 0x05030000
 ZEND_BEGIN_ARG_INFO_EX(arginfo_Book_setLoadCallback, 0, 0, 1)
 	ZEND_ARG_TYPE_INFO(0, callback, IS_CALLABLE, 1)
+#if PHP_VERSION_ID >= 80000
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, stepBytes, IS_LONG, 0, "10240")
+#else
 	ZEND_ARG_TYPE_INFO(0, stepBytes, IS_LONG, 0)
+#endif
 ZEND_END_ARG_INFO()
 #endif
 
@@ -8233,6 +8274,16 @@ ZEND_BEGIN_ARG_INFO_EX(arginfo_Sheet_rowHidden, 0, 0, 1)
 	ZEND_ARG_INFO(0, row)
 ZEND_END_ARG_INFO()
 
+#if LIBXL_VERSION >= 0x05030000
+ZEND_BEGIN_ARG_INFO_EX(arginfo_Sheet_rowOutlineLevel, 0, 0, 1)
+	ZEND_ARG_INFO(0, row)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_INFO_EX(arginfo_Sheet_colOutlineLevel, 0, 0, 1)
+	ZEND_ARG_INFO(0, col)
+ZEND_END_ARG_INFO()
+#endif
+
 ZEND_BEGIN_ARG_INFO_EX(arginfo_Sheet_setColHidden, 0, 0, 2)
 	ZEND_ARG_INFO(0, col)
 	ZEND_ARG_INFO(0, hidden)
@@ -8853,8 +8904,8 @@ zend_function_entry excel_funcs_sheet[] = {
 	EXCEL_ME(Sheet, groupRows, arginfo_Sheet_groupRows, 0)
 	EXCEL_ME(Sheet, groupCols, arginfo_Sheet_groupCols, 0)
 #if LIBXL_VERSION >= 0x05030000
-	EXCEL_ME(Sheet, rowOutlineLevel, arginfo_Sheet_rowHidden, 0)
-	EXCEL_ME(Sheet, colOutlineLevel, arginfo_Sheet_colHidden, 0)
+	EXCEL_ME(Sheet, rowOutlineLevel, arginfo_Sheet_rowOutlineLevel, 0)
+	EXCEL_ME(Sheet, colOutlineLevel, arginfo_Sheet_colOutlineLevel, 0)
 #endif
 	EXCEL_ME(Sheet, clear, arginfo_Sheet_clear, 0)
 	EXCEL_ME(Sheet, copy, arginfo_Sheet_copy, 0)
@@ -9120,6 +9171,7 @@ PHP_MINIT_FUNCTION(excel)
 
 	REGISTER_LONG_CONSTANT("LIBXL_VERSION", LIBXL_VERSION, CONST_CS | CONST_PERSISTENT);
 
+	php_excel_runtime_check();
 	REGISTER_EXCEL_CLASS(Book,			book,			NULL);
 #if LIBXL_VERSION >= 0x05030000
 	excel_object_handlers_book.get_gc = excel_book_get_gc;

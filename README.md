@@ -66,7 +66,7 @@ This project is based on the work of many contributors:
 
 ## LibXL 5.3 features
 
-Use LibXL 5.3.1 for the data validation and conditional formatting fixes. Rebuild the extension with headers and a shared library from the same SDK. The font ABI changed in 5.3.0. An older extension can corrupt memory if only the shared library is upgraded.
+Use LibXL 5.3.1 for the data validation and conditional formatting fixes. Rebuild the extension with headers and a shared library from the same SDK. The font ABI changed in 5.3.0. An older extension can corrupt memory if only the shared library is upgraded, so `new ExcelBook()` throws `ExcelException` when the library is on the other side of 5.3.0 or older than the headers the extension was built with.
 
 ```php
 $book = new ExcelBook(null, null, true);

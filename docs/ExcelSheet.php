@@ -696,16 +696,22 @@ class ExcelSheet
 	} // groupRows
 
 	/**
+	 * Returns the outline (grouping) level of a row
+	 *
 	 * @since LibXL 5.3.0
-	 * @return int|false Outline level of a zero-based row, or false for an invalid index.
+	 * @param int $row Zero-based row index
+	 * @return int|false Outline level, or false for an invalid index.
 	 */
 	public function rowOutlineLevel($row)
 	{
 	}
 
 	/**
+	 * Returns the outline (grouping) level of a column
+	 *
 	 * @since LibXL 5.3.0
-	 * @return int|false Outline level of a zero-based column, or false for an invalid index.
+	 * @param int $col Zero-based column index
+	 * @return int|false Outline level, or false for an invalid index.
 	 */
 	public function colOutlineLevel($col)
 	{

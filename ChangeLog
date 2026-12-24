@@ -5,6 +5,7 @@
 	* Book: setLoadCallback() with per-workbook progress handlers
 	* Defer exit() and fatal errors in load handlers until LibXL returns
 	* Font: setDefaultFont() and size() reject sizes outside 1..409; size(null) reads the size
+	* Reject a LibXL library older than the build headers, checked once at startup
 	* Test conditional formatting, data validation, selection ranges and unsorted filters
 	* Test LibXL 5.2.0.1 and 5.3.0 alongside 5.3.1 in CI
 

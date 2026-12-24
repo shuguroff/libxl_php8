@@ -109,14 +109,17 @@ pie install shuguroff/libxl-php \
 Download the `.tgz` package from [GitHub Releases](https://github.com/shuguroff/libxl_php8/releases) and install:
 
 ```bash
-pecl install https://github.com/shuguroff/libxl_php8/releases/download/1.5.1/excel-1.5.1.tgz
+curl -fLO https://github.com/shuguroff/libxl_php8/releases/download/1.5.1/excel-1.5.1.tgz
+pecl install excel-1.5.1.tgz
 ```
 
-If you need to pass configure options:
+`pecl` cannot download from GitHub Releases directly, so fetch the file first.
+
+Without options, `pecl` looks for LibXL in `/opt/libxl/include_c` and `/opt/libxl/lib64`, then in `/usr/local` and `/usr`. To use another location, pass `--configureoptions` before the package file:
 
 ```bash
 pecl install --configureoptions \
-    'with-libxl-incdir="/opt/libxl/include_c" with-libxl-libdir="/opt/libxl/lib64"' \
+    'with-libxl-incdir="/path/to/libxl/include_c" with-libxl-libdir="/path/to/libxl/lib64"' \
     excel-1.5.1.tgz
 ```
 

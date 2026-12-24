@@ -60,6 +60,8 @@ static long xlFormatBorderColor(FormatHandle f)
 #define EXCEL_MAX_INDENT        15   /* Maximum text indentation level */
 #define EXCEL_MAX_ROTATION      180  /* Maximum text rotation angle */
 #define EXCEL_ROTATION_VERTICAL 255  /* Special value: vertical text */
+#define EXCEL_MIN_FONT_SIZE     1    /* Smallest font size Excel accepts */
+#define EXCEL_MAX_FONT_SIZE     409  /* Largest font size Excel accepts */
 
 #define PHP_EXCEL_VERSION "1.5.0"
 
@@ -505,23 +507,44 @@ static void LIBXL_CALLING php_excel_load_progress(int percent)
 	excel_book_object *obj;
 	zval arg, result;
 
-	if (EG(exception) || !execute_data || !getThis() || !instanceof_function(Z_OBJCE_P(getThis()), excel_ce_book)) {
+	if (EG(exception) || !execute_data || Z_TYPE(EX(This)) != IS_OBJECT
+		|| !instanceof_function(Z_OBJCE(EX(This)), excel_ce_book)) {
 		return;
 	}
-	obj = Z_EXCEL_BOOK_OBJ_P(getThis());
-	if (Z_ISNULL(obj->load_callback) || obj->in_load_callback) {
+	obj = Z_EXCEL_BOOK_OBJ_P(&EX(This));
+	if (Z_ISNULL(obj->load_callback) || obj->in_load_callback || obj->load_bailout) {
 		return;
 	}
 
 	obj->in_load_callback = 1;
 	ZVAL_LONG(&arg, percent);
 	ZVAL_UNDEF(&result);
-	if (call_user_function(NULL, NULL, &obj->load_callback, &result, 1, &arg) == FAILURE && !EG(exception)) {
-		zend_throw_exception(excel_ce_exception, "Failed to invoke load callback", 0);
-	}
+	/* exit() on PHP 7 and fatal errors bail out with longjmp. Do not jump over
+	   LibXL frames: let the native load finish and bail out from the PHP method. */
+	zend_try {
+		if (call_user_function(NULL, NULL, &obj->load_callback, &result, 1, &arg) == FAILURE && !EG(exception)) {
+			zend_throw_exception(excel_ce_exception, "Failed to invoke load callback", 0);
+		}
+	} zend_catch {
+		obj->load_bailout = 1;
+		EG(current_execute_data) = execute_data;
+		ZVAL_UNDEF(&result);
+	} zend_end_try();
 	zval_ptr_dtor(&result);
 	obj->in_load_callback = 0;
 }
+
+/* Resume a bailout deferred by php_excel_load_progress() once LibXL has returned. */
+static void php_excel_book_load_finish(zval *object)
+{
+	excel_book_object *obj = Z_EXCEL_BOOK_OBJ_P(object);
+
+	if (obj->load_bailout) {
+		obj->load_bailout = 0;
+		zend_bailout();
+	}
+}
+#define EXCEL_LOAD_FINISH(object) php_excel_book_load_finish(object)
 
 EXCEL_METHOD(Book, setLoadCallback)
 {
@@ -553,6 +576,8 @@ EXCEL_METHOD(Book, setLoadCallback)
 	xlBookSetLoadCallback(book, callback ? php_excel_load_progress : NULL, obj->load_step);
 	zval_ptr_dtor(&previous);
 }
+#else
+#define EXCEL_LOAD_FINISH(object)
 #endif
 
 /* {{{ proto bool ExcelBook::load(string data)
@@ -562,6 +587,7 @@ EXCEL_METHOD(Book, load)
 	BookHandle book;
 	zval *object = getThis();
 	zend_string *data_zs = NULL;
+	int result;
 
 	if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &data_zs) == FAILURE) {
 		RETURN_FALSE;
@@ -572,7 +598,9 @@ EXCEL_METHOD(Book, load)
 	BOOK_FROM_OBJECT(book, object);
 
 	php_excel_book_invalidate_children(object);
-	RETURN_BOOL(xlBookLoadRaw(book, ZSTR_VAL(data_zs), ZSTR_LEN(data_zs)));
+	result = xlBookLoadRaw(book, ZSTR_VAL(data_zs), ZSTR_LEN(data_zs));
+	EXCEL_LOAD_FINISH(object);
+	RETURN_BOOL(result);
 }
 /* }}} */
 
@@ -585,6 +613,7 @@ EXCEL_METHOD(Book, loadFile)
 	zend_string *filename_zs = NULL;
 	php_stream *stream;
 	zend_string *contents;
+	int result;
 
 	if (zend_parse_parameters(ZEND_NUM_ARGS(), "S", &filename_zs) == FAILURE) {
 		RETURN_FALSE;
@@ -615,8 +644,10 @@ EXCEL_METHOD(Book, loadFile)
 	}
 
 	php_excel_book_invalidate_children(object);
-	RETVAL_BOOL(xlBookLoadRaw(book, ZSTR_VAL(contents), ZSTR_LEN(contents)));
+	result = xlBookLoadRaw(book, ZSTR_VAL(contents), ZSTR_LEN(contents));
 	zend_string_release(contents);
+	EXCEL_LOAD_FINISH(object);
+	RETURN_BOOL(result);
 }
 /* }}} */
 
@@ -1319,11 +1350,14 @@ EXCEL_METHOD(Book, setDefaultFont)
 
 #if LIBXL_VERSION >= 0x05030000
 	double font_size;
-	if (zend_parse_parameters(ZEND_NUM_ARGS(), "Sd", &font_zs, &font_size) == FAILURE || !isfinite(font_size) || font_size < 1) {
+	if (zend_parse_parameters(ZEND_NUM_ARGS(), "Sd", &font_zs, &font_size) == FAILURE || !isfinite(font_size)) {
 #else
 	zend_long font_size;
-	if (zend_parse_parameters(ZEND_NUM_ARGS(), "Sl", &font_zs, &font_size) == FAILURE || font_size < 1) {
+	if (zend_parse_parameters(ZEND_NUM_ARGS(), "Sl", &font_zs, &font_size) == FAILURE) {
 #endif
+		RETURN_FALSE;
+	}
+	if (font_size < EXCEL_MIN_FONT_SIZE || font_size > EXCEL_MAX_FONT_SIZE) {
 		RETURN_FALSE;
 	}
 
@@ -1620,7 +1654,11 @@ EXCEL_METHOD(Book, loadInfo)
 	BOOK_FROM_OBJECT(book, object);
 
 	php_excel_book_invalidate_children(object);
-	RETURN_BOOL(xlBookLoadInfo(book, ZSTR_VAL(filename_zs)));
+	{
+		int result = xlBookLoadInfo(book, ZSTR_VAL(filename_zs));
+		EXCEL_LOAD_FINISH(object);
+		RETURN_BOOL(result);
+	}
 }
 /* }}} */
 
@@ -1732,7 +1770,11 @@ EXCEL_METHOD(Book, loadWithoutEmptyCells)
 	BOOK_FROM_OBJECT(book, object);
 
 	php_excel_book_invalidate_children(object);
-	RETURN_BOOL(xlBookLoadWithoutEmptyCells(book, ZSTR_VAL(filename_zs)));
+	{
+		int result = xlBookLoadWithoutEmptyCells(book, ZSTR_VAL(filename_zs));
+		EXCEL_LOAD_FINISH(object);
+		RETURN_BOOL(result);
+	}
 }
 /* }}} */
 
@@ -1979,7 +2021,11 @@ EXCEL_METHOD(Book, loadInfoRaw)
 	BOOK_FROM_OBJECT(book, object);
 
 	php_excel_book_invalidate_children(object);
-	RETURN_BOOL(xlBookLoadInfoRaw(book, ZSTR_VAL(data_zs), ZSTR_LEN(data_zs)));
+	{
+		int result = xlBookLoadInfoRaw(book, ZSTR_VAL(data_zs), ZSTR_LEN(data_zs));
+		EXCEL_LOAD_FINISH(object);
+		RETURN_BOOL(result);
+	}
 }
 /* }}} */
 #endif
@@ -2068,20 +2114,24 @@ EXCEL_METHOD(Font, size)
 {
 	zval *object = getThis();
 	FontHandle font;
+	zend_bool size_is_null = 1;
 #if LIBXL_VERSION >= 0x05030000
-	double size = -1;
-	if (zend_parse_parameters(ZEND_NUM_ARGS(), "|d", &size) == FAILURE || !isfinite(size)) {
+	double size = 0;
+	if (zend_parse_parameters(ZEND_NUM_ARGS(), "|d!", &size, &size_is_null) == FAILURE) {
 #else
-	zend_long size = -1;
-
-	if (zend_parse_parameters(ZEND_NUM_ARGS(), "|l", &size) == FAILURE) {
+	zend_long size = 0;
+	if (zend_parse_parameters(ZEND_NUM_ARGS(), "|l!", &size, &size_is_null) == FAILURE) {
 #endif
+		RETURN_FALSE;
+	}
+	/* Omitted or null reads the size. Anything outside Excel's range is rejected (NaN fails both tests). */
+	if (!size_is_null && !(size >= EXCEL_MIN_FONT_SIZE && size <= EXCEL_MAX_FONT_SIZE)) {
 		RETURN_FALSE;
 	}
 
 	FONT_FROM_OBJECT(font, object);
 
-	if (size > 0) {
+	if (!size_is_null) {
 		xlFontSetSize(font, size);
 	}
 

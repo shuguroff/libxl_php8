@@ -34,6 +34,7 @@ Numbers, etc...
    - Support LibXL through 5.3.1, including fractional font sizes
    - ExcelSheet: rowOutlineLevel(), colOutlineLevel()
    - ExcelBook: setLoadCallback() for synchronous load progress
+   - Font sizes outside Excel's 1..409 range are rejected
    - Rebuild the extension with matching LibXL headers and library when upgrading
   </notes>
   <contents>
@@ -232,6 +233,9 @@ Numbers, etc...
 		<file name="162-sheet-outline.phpt" role="test" />
 		<file name="163-book-load-callback.phpt" role="test" />
 		<file name="164-libxl-api.phpt" role="test" />
+		<file name="165-font-size-range.phpt" role="test" />
+		<file name="166-load-callback-exit.phpt" role="test" />
+		<file name="167-load-callback-fatal.phpt" role="test" />
 		<file name="dateunpack_overflow_bug.phpt" role="test" />
 		<file name="number_format_bug.phpt" role="test" />
 		<file name="write_read_row_bug.phpt" role="test" />

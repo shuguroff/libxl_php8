@@ -88,8 +88,8 @@ class ExcelFont
 	/**
 	* Get, or set the font size
 	*
-	* @param int|float $size Fractional sizes require LibXL 5.3.0+
-	* @return int|float Whole sizes are returned as integers
+	* @param int|float|null $size From 1 to 409, or null to read. Fractional sizes require LibXL 5.3.0+
+	* @return int|float|false Whole sizes are returned as integers, false if the size is out of range
 	*/
 	public function size($size = null)
 	{

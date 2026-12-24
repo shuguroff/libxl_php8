@@ -82,6 +82,7 @@ typedef struct _excel_book_object {
 #if LIBXL_VERSION >= 0x05030000
 	zval load_callback;
 	int load_step;
+	zend_bool load_bailout;
 #endif
 	zend_bool in_load_callback;
 	zend_object std;

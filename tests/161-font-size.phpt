@@ -13,6 +13,8 @@ foreach ([false, true] as $xlsx) {
     $font = $book->addFont();
     var_dump($font->size(10), $font->size(12.5));
     var_dump($font->size(NAN), $book->setDefaultFont('Arial', INF));
+    var_dump($font->size(0.5), $font->size(409.5), $font->size(408.5), $font->size(12.5));
+    var_dump($book->setDefaultFont('Arial', 0.5), $book->setDefaultFont('Arial', 1e300), $book->getDefaultFont()['font_size']);
     $format = $book->addFormat();
     $format->setFont($font);
     $sheet->write(1, 0, 'test', $format);
@@ -28,6 +30,13 @@ int(10)
 float(12.5)
 bool(false)
 bool(false)
+bool(false)
+bool(false)
+float(408.5)
+float(12.5)
+bool(false)
+bool(false)
+float(11.5)
 bool(true)
 float(11.5)
 float(12.5)
@@ -36,6 +45,13 @@ int(10)
 float(12.5)
 bool(false)
 bool(false)
+bool(false)
+bool(false)
+float(408.5)
+float(12.5)
+bool(false)
+bool(false)
+float(11.5)
 bool(true)
 float(11.5)
 float(12.5)

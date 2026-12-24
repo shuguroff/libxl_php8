@@ -84,10 +84,10 @@ if ($book->loadFile('report.xlsx')) {
 $book->setLoadCallback(null);
 ```
 
-- `ExcelFont::size()` and `getDefaultFont()['font_size']` return integers for whole sizes and floats for fractional sizes.
+- `ExcelFont::size()` and `getDefaultFont()['font_size']` return integers for whole sizes and floats for fractional sizes. Both setters accept sizes from 1 to 409, as Excel does, and return `false` for anything else, including NaN and infinity. `ExcelFont::size()` and `ExcelFont::size(null)` read the current size.
 - Outline levels use zero-based indices. Invalid indices return `false`. Empty XLSX rows can report level zero before saving.
-- `setLoadCallback(?callable $callback, int $stepBytes = 10240)` registers a synchronous handler for the book. Use a positive step up to INT_MAX. Passing `null` disables it. Accessing the loading book from its handler raises `ExcelException`. A thrown exception stops further notifications and propagates after LibXL returns. The native load can still complete.
-- Progress depends on the format and the loader. Both `load()` and `loadFile()` read from memory. XLS may produce no events, and XLSX may finish below 100%. Check the load result for success.
+- `setLoadCallback(?callable $callback, int $stepBytes = 10240)` registers a synchronous handler for the book. Use a positive step up to INT_MAX. Passing `null` disables it. Accessing the loading book from its handler raises `ExcelException`. A thrown exception stops further notifications and propagates after LibXL returns. The native load can still complete. `exit()` and fatal errors in the handler also wait for LibXL to return, so the book stays usable in shutdown functions. The handler cannot replace or remove itself, so call `setLoadCallback()` before or after loading.
+- The handler runs for `load()`, `loadFile()`, `loadInfo()`, `loadInfoRaw()` and `loadWithoutEmptyCells()`. Progress depends on the format and the loader. Both `load()` and `loadFile()` read from memory. XLS may produce no events, and XLSX may finish below 100%. Check the load result for success.
 
 ## Installation
 

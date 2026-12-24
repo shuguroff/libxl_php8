@@ -347,8 +347,11 @@ class ExcelBook
 	/**
 	* Register a synchronous load progress handler (LibXL 5.3.0+).
 	* The handler receives an integer percentage. Pass null to disable it.
-	* Events depend on the input format and may end before 100.
-	* Do not access the loading book from its handler.
+	* The handler runs for load(), loadFile(), loadInfo(), loadInfoRaw() and
+	* loadWithoutEmptyCells(). Events depend on the input format and may end before 100.
+	* The loading book, including setLoadCallback(), is not accessible from its
+	* handler and throws ExcelException. Exceptions, exit() and fatal errors take
+	* effect after LibXL returns.
 	*
 	* @param callable|null $callback
 	* @param int $stepBytes Positive number of bytes between notifications.
@@ -478,8 +481,8 @@ class ExcelBook
 	*
 	* @see ExcelBook::getDefaultFont()
 	* @param string $font_name
-	* @param int|float $font_size Fractional sizes require LibXL 5.3.0+
-	* @return void
+	* @param int|float $font_size From 1 to 409. Fractional sizes require LibXL 5.3.0+
+	* @return void|false false if the size is out of range
 	*/
 	public function setDefaultFont($font_name, $font_size)
 	{

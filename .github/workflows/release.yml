@@ -62,8 +62,9 @@ jobs:
           curl --fail --location --retry 3 --output "$archive" \
             "https://www.libxl.com/download/$archive"
           echo "${LIBXL_SHA256}  $archive" | sha256sum --check --strict
-          tar -xzf "$archive"
-          mv "libxl-${LIBXL_VERSION}" libxl
+          mkdir libxl
+          tar -xzf "$archive" -C libxl --strip-components=1
+          test -f libxl/include_c/libxl.h && test -f libxl/lib64/libxl.so
 
       - name: Build PHP ${{ matrix.php }} image
         run: docker build --build-arg PHP_VERSION=${{ matrix.php }} --tag libxl-php:${{ matrix.php }} .
@@ -115,8 +116,9 @@ jobs:
           curl --fail --location --retry 3 --output "$archive" \
             "https://www.libxl.com/download/$archive"
           echo "${LIBXL_SHA256}  $archive" | sha256sum --check --strict
-          tar -xzf "$archive"
-          mv "libxl-${LIBXL_VERSION}" libxl
+          mkdir libxl
+          tar -xzf "$archive" -C libxl --strip-components=1
+          test -f libxl/include_c/libxl.h && test -f libxl/lib64/libxl.so
 
       - name: Build PECL package
         id: package

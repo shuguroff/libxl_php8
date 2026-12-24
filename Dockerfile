@@ -24,7 +24,7 @@ COPY libxl /opt/libxl
 RUN ln -sf /opt/libxl/lib64/libxl.so /usr/lib/libxl.so && ldconfig
 
 # Verify library
-RUN ls -la /opt/libxl/lib64/ && nm -D /opt/libxl/lib64/libxl.so | grep -i xlCreateBook || echo "xlCreateBook not found"
+RUN test -f /opt/libxl/include_c/libxl.h && nm -D /opt/libxl/lib64/libxl.so | grep xlCreateBookCA
 
 # Copy extension source code
 WORKDIR /usr/src/libxl_php8
@@ -37,13 +37,13 @@ RUN rm -f Makefile Makefile.objects Makefile.fragments config.h config.log confi
     && rm -rf .libs modules autom4te.cache
 
 # Build the extension
-ENV LD_LIBRARY_PATH=/opt/libxl/lib64:$LD_LIBRARY_PATH
+ENV LD_LIBRARY_PATH=/opt/libxl/lib64
 RUN phpize \
     && ./configure \
         --with-excel \
         --with-libxl-incdir=/opt/libxl/include_c \
         --with-libxl-libdir=/opt/libxl/lib64 \
-    && make \
+    && make -j2 EXTRA_CFLAGS=-Werror=incompatible-pointer-types \
     && make install \
     && echo "extension=excel.so" > /usr/local/etc/php/conf.d/excel.ini
 

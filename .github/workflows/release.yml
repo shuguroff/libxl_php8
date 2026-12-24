@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -44,8 +44,7 @@ jobs:
           exit "$missing"
 
   test:
-    # Fork pull requests cannot read the LibXL secrets, and the suite needs a license.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    name: PHP ${{ matrix.php }} / LibXL ${{ matrix.libxl }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -61,7 +60,7 @@ jobs:
             sha256: 447431d3046869428bf7182356bab1cfc04ef04e14eaf7118cc4193faadc53ae
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Download pinned LibXL
         env:
@@ -93,18 +92,29 @@ jobs:
             exit(sprintf("%08x", LIBXL_VERSION) === $expected && (new ExcelBook)->version() === LIBXL_VERSION ? 0 : 1);
           ' "${{ matrix.libxl }}"
 
-      # Tests that need a license skip themselves on trial builds, so make sure the key works.
-      - name: Verify LibXL license
+      - name: Select trial or licensed tests
         env:
           LIBXL_LICENSE_NAME: ${{ secrets.LIBXL_LICENSE_NAME }}
           LIBXL_LICENSE_KEY: ${{ secrets.LIBXL_LICENSE_KEY }}
         run: |
-          test -n "$LIBXL_LICENSE_NAME"
-          test -n "$LIBXL_LICENSE_KEY"
-          docker run --rm -e LIBXL_LICENSE_NAME -e LIBXL_LICENSE_KEY libxl-php:${{ matrix.php }} sh -c '
-            printf "excel.license_name=\"%s\"\nexcel.license_key=\"%s\"\n" "$LIBXL_LICENSE_NAME" "$LIBXL_LICENSE_KEY" \
-              > /usr/local/etc/php/conf.d/zz-excel-license.ini
-            php -r "exit((new ExcelBook())->addSheet(\"license\")->isLicensed() ? 0 : 1);"'
+          if [[ -z "$LIBXL_LICENSE_NAME" && -z "$LIBXL_LICENSE_KEY" ]]; then
+            if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+              echo "::error::Releases require LIBXL_LICENSE_NAME and LIBXL_LICENSE_KEY."
+              exit 1
+            fi
+            echo "::notice::LibXL trial mode. License-dependent tests will be skipped."
+            exit 0
+          fi
+          if [[ -z "$LIBXL_LICENSE_NAME" || -z "$LIBXL_LICENSE_KEY" ]]; then
+            echo "::error::Set both LIBXL_LICENSE_NAME and LIBXL_LICENSE_KEY or leave both unset."
+            exit 1
+          fi
+          docker run --rm -e LIBXL_LICENSE_NAME -e LIBXL_LICENSE_KEY libxl-php:${{ matrix.php }} php -r '
+            if (!(new ExcelBook())->addSheet("license")->isLicensed()) {
+              echo "::error::LibXL rejected the license. Check both secrets and SDK coverage.", PHP_EOL;
+              exit(1);
+            }'
+          echo "LibXL licensed mode."
 
       - name: Run PHPT suite
         env:
@@ -135,7 +145,7 @@ jobs:
             runtime_sha256: 447431d3046869428bf7182356bab1cfc04ef04e14eaf7118cc4193faadc53ae
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Download both LibXL SDKs
         shell: bash
@@ -175,7 +185,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -186,7 +196,7 @@ jobs:
       - name: Verify release version
         shell: bash
         run: |
-          version=$(php -r '$p=simplexml_load_file("package.xml"); echo $p->version->release;')
+          version=$(php -r 'echo simplexml_load_file("package.xml")->version->release;')
           test "$GITHUB_REF_NAME" = "$version"
           grep -Fq "#define PHP_EXCEL_VERSION \"$version\"" excel.c
 
@@ -215,12 +225,15 @@ jobs:
           LIBXL_LICENSE_NAME: ${{ secrets.LIBXL_LICENSE_NAME }}
           LIBXL_LICENSE_KEY: ${{ secrets.LIBXL_LICENSE_KEY }}
         run: |
-          test -n "$LIBXL_LICENSE_NAME"
-          test -n "$LIBXL_LICENSE_KEY"
+          if [[ -z "$LIBXL_LICENSE_NAME" || -z "$LIBXL_LICENSE_KEY" ]]; then
+            echo "::error::Releases require LIBXL_LICENSE_NAME and LIBXL_LICENSE_KEY."
+            exit 1
+          fi
           ini_dir=$(php --ini | sed -n 's|^Scan for additional .ini files in: ||p')
-          printf 'excel.license_name="%s"\nexcel.license_key="%s"\n' \
-            "$LIBXL_LICENSE_NAME" "$LIBXL_LICENSE_KEY" \
-            | sudo tee "$ini_dir/99-excel-license.ini" >/dev/null
+          sudo tee "$ini_dir/99-excel-license.ini" >/dev/null <<'INI'
+          excel.license_name="${LIBXL_LICENSE_NAME}"
+          excel.license_key="${LIBXL_LICENSE_KEY}"
+          INI
           package_dir="$RUNNER_TEMP/package-smoke"
           mkdir "$package_dir"
           tar -xzf "${{ steps.package.outputs.file }}" -C "$package_dir"
@@ -231,7 +244,13 @@ jobs:
             --with-libxl-incdir="$GITHUB_WORKSPACE/libxl/include_c" \
             --with-libxl-libdir="$GITHUB_WORKSPACE/libxl/lib64"
           make -j2
-          LD_LIBRARY_PATH="$GITHUB_WORKSPACE/libxl/lib64" NO_INTERACTION=1 make test
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/libxl/lib64"
+          php -d extension="$PWD/modules/excel.so" -r '
+            if (!(new ExcelBook())->addSheet("license")->isLicensed()) {
+              echo "::error::The packaged extension requires a valid LibXL license for release.", PHP_EOL;
+              exit(1);
+            }'
+          NO_INTERACTION=1 make test
 
       - name: Create GitHub Release
         env:

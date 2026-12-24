@@ -155,7 +155,9 @@ docker compose build
 LIBXL_LICENSE_NAME="Your Name" LIBXL_LICENSE_KEY="your-key" docker compose up
 ```
 
-The GitHub Actions PHPT matrix expects the same values in repository secrets `LIBXL_LICENSE_NAME` and `LIBXL_LICENSE_KEY`.
+GitHub Actions runs the trial suite on branches and pull requests when both secrets are absent. For full coverage, set `LIBXL_LICENSE_NAME` and `LIBXL_LICENSE_KEY` in Actions secrets. A partial or invalid pair fails CI. Tag builds and releases require a valid license.
+
+Keep local credentials in the ignored `.env` file. Docker Compose passes them at runtime. Never commit credentials or pass them as Docker build arguments.
 
 #### 2b. Manual Build on Linux
 

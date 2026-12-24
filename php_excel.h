@@ -79,6 +79,11 @@ typedef bool zend_bool;
 typedef struct _excel_book_object {
 	BookHandle book;
 	zend_ulong generation;
+#if LIBXL_VERSION >= 0x05030000
+	zval load_callback;
+	int load_step;
+#endif
+	zend_bool in_load_callback;
 	zend_object std;
 } excel_book_object;
 
@@ -312,9 +317,15 @@ PHP_EXCEL_API void php_excel_book_invalidate_children(zval *book);
 #define BOOK_FROM_OBJECT(book, object) \
 	{ \
 		excel_book_object *obj = Z_EXCEL_BOOK_OBJ_P(object); \
+		if (obj->in_load_callback) { \
+			zend_throw_exception(excel_ce_exception, "Cannot access a workbook from its load callback", 0); \
+			RETURN_THROWS(); \
+		} \
 		book = obj->book; \
 		if (!book) { \
-			zend_throw_exception(excel_ce_exception, "The book wasn't initialized", 0); \
+			if (!EG(exception)) { \
+				zend_throw_exception(excel_ce_exception, "The book wasn't initialized", 0); \
+			} \
 			RETURN_THROWS(); \
 		} \
 	}

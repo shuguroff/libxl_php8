@@ -182,9 +182,28 @@ PHP_EXCEL_API void php_excel_book_invalidate_children(zval *book)
 	}
 }
 
+#if LIBXL_VERSION >= 0x05030000
+#if PHP_VERSION_ID < 80000
+static HashTable *excel_book_get_gc(zval *object, zval **table, int *n)
+{
+	excel_book_object *obj = Z_EXCEL_BOOK_OBJ_P(object);
+#else
+static HashTable *excel_book_get_gc(zend_object *object, zval **table, int *n)
+{
+	excel_book_object *obj = php_excel_book_object_fetch_object(object);
+#endif
+	*table = &obj->load_callback;
+	*n = 1;
+	return zend_std_get_properties(object);
+}
+#endif
+
 static void excel_book_object_free_storage(zend_object *object)
 {
 	excel_book_object *intern = php_excel_book_object_fetch_object(object);
+#if LIBXL_VERSION >= 0x05030000
+	zval_ptr_dtor(&intern->load_callback);
+#endif
 	zend_object_std_dtor(&intern->std);
 
 	if (intern->book) {
@@ -208,6 +227,9 @@ static zend_object *excel_object_new_book(zend_class_entry *class_type)
 
 	intern->book = xlCreateBook();
 	intern->generation = 1;
+#if LIBXL_VERSION >= 0x05030000
+	ZVAL_NULL(&intern->load_callback);
+#endif
 	intern->std.handlers = &excel_object_handlers_book;
 
 	/* LibXL 5.3 changed the font ABI without renaming its symbols. */
@@ -474,6 +496,64 @@ EXCEL_METHOD(Book, requiresKey)
 #endif
 }
 /* }}} */
+
+#if LIBXL_VERSION >= 0x05030000
+static void LIBXL_CALLING php_excel_load_progress(int percent)
+{
+	/* LibXL calls synchronously without user data. The current PHP frame owns this load. */
+	zend_execute_data *execute_data = EG(current_execute_data);
+	excel_book_object *obj;
+	zval arg, result;
+
+	if (EG(exception) || !execute_data || !getThis() || !instanceof_function(Z_OBJCE_P(getThis()), excel_ce_book)) {
+		return;
+	}
+	obj = Z_EXCEL_BOOK_OBJ_P(getThis());
+	if (Z_ISNULL(obj->load_callback) || obj->in_load_callback) {
+		return;
+	}
+
+	obj->in_load_callback = 1;
+	ZVAL_LONG(&arg, percent);
+	ZVAL_UNDEF(&result);
+	if (call_user_function(NULL, NULL, &obj->load_callback, &result, 1, &arg) == FAILURE && !EG(exception)) {
+		zend_throw_exception(excel_ce_exception, "Failed to invoke load callback", 0);
+	}
+	zval_ptr_dtor(&result);
+	obj->in_load_callback = 0;
+}
+
+EXCEL_METHOD(Book, setLoadCallback)
+{
+	BookHandle book;
+	excel_book_object *obj = Z_EXCEL_BOOK_OBJ_P(getThis());
+	zval *callback, previous;
+	zend_long step = 10240;
+
+	if (zend_parse_parameters(ZEND_NUM_ARGS(), "z!|l", &callback, &step) == FAILURE) {
+		RETURN_FALSE;
+	}
+	if (callback && !zend_is_callable(callback, 0, NULL)) {
+		zend_type_error("Load callback must be callable or null");
+		RETURN_THROWS();
+	}
+	if (step < 1 || step > INT_MAX) {
+		zend_throw_exception(excel_ce_exception, "stepBytes must be between 1 and INT_MAX", 0);
+		RETURN_THROWS();
+	}
+
+	BOOK_FROM_OBJECT(book, getThis());
+	ZVAL_COPY_VALUE(&previous, &obj->load_callback);
+	if (callback) {
+		ZVAL_COPY(&obj->load_callback, callback);
+	} else {
+		ZVAL_NULL(&obj->load_callback);
+	}
+	obj->load_step = (int)step;
+	xlBookSetLoadCallback(book, callback ? php_excel_load_progress : NULL, obj->load_step);
+	zval_ptr_dtor(&previous);
+}
+#endif
 
 /* {{{ proto bool ExcelBook::load(string data)
 	Load Excel data string. */
@@ -1297,6 +1377,11 @@ EXCEL_METHOD(Book, __construct)
 			php_excel_book_invalidate_children(object);
 			xlBookRelease(obj->book);
 			obj->book = book;
+#if LIBXL_VERSION >= 0x05030000
+			if (!Z_ISNULL(obj->load_callback)) {
+				xlBookSetLoadCallback(book, php_excel_load_progress, obj->load_step);
+			}
+#endif
 		} else {
 			RETURN_FALSE;
 		}
@@ -7202,6 +7287,13 @@ EXCEL_METHOD(Sheet, dataValidation)
 ZEND_BEGIN_ARG_INFO_EX(arginfo_Book_requiresKey, 0, 0, 0)
 ZEND_END_ARG_INFO()
 
+#if LIBXL_VERSION >= 0x05030000
+ZEND_BEGIN_ARG_INFO_EX(arginfo_Book_setLoadCallback, 0, 0, 1)
+	ZEND_ARG_TYPE_INFO(0, callback, IS_CALLABLE, 1)
+	ZEND_ARG_TYPE_INFO(0, stepBytes, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+#endif
+
 ZEND_BEGIN_ARG_INFO_EX(arginfo_Book_load, 0, 0, 1)
 	ZEND_ARG_INFO(0, data)
 ZEND_END_ARG_INFO()
@@ -8587,6 +8679,9 @@ zend_function_entry excel_funcs_book[] = {
 	EXCEL_ME(Book, getError, arginfo_Book_getError, 0)
 	EXCEL_ME(Book, loadFile, arginfo_Book_loadFile, 0)
 	EXCEL_ME(Book, load, arginfo_Book_load, 0)
+#if LIBXL_VERSION >= 0x05030000
+	EXCEL_ME(Book, setLoadCallback, arginfo_Book_setLoadCallback, 0)
+#endif
 	EXCEL_ME(Book, save, arginfo_Book_save, 0)
 	EXCEL_ME(Book, getSheet, arginfo_Book_getSheet, 0)
 	EXCEL_ME(Book, getSheetByName, arginfo_Book_getSheetByName, 0)
@@ -8976,6 +9071,9 @@ PHP_MINIT_FUNCTION(excel)
 	REGISTER_LONG_CONSTANT("LIBXL_VERSION", LIBXL_VERSION, CONST_CS | CONST_PERSISTENT);
 
 	REGISTER_EXCEL_CLASS(Book,			book,			NULL);
+#if LIBXL_VERSION >= 0x05030000
+	excel_object_handlers_book.get_gc = excel_book_get_gc;
+#endif
 	REGISTER_EXCEL_CLASS(Sheet,			sheet,			NULL);
 	REGISTER_EXCEL_CLASS(Format,		format,			excel_format_object_clone);
 	REGISTER_EXCEL_CLASS(Font,			font,			excel_font_object_clone);

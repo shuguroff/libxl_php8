@@ -345,6 +345,20 @@ class ExcelBook
 	} // isTemplate
 
 	/**
+	* Register a synchronous load progress handler (LibXL 5.3.0+).
+	* The handler receives an integer percentage. Pass null to disable it.
+	* Events depend on the input format and may end before 100.
+	* Do not access the loading book from its handler.
+	*
+	* @param callable|null $callback
+	* @param int $stepBytes Positive number of bytes between notifications.
+	* @return void
+	*/
+	public function setLoadCallback(?callable $callback, int $stepBytes = 10240)
+	{
+	}
+
+	/**
 	* Load Excel data string
 	*
 	* @param string $data

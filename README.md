@@ -148,16 +148,9 @@ docker compose build
 docker compose up
 ```
 
-To run tests with a LibXL license:
+GitHub Actions uses LibXL Trial for branches, pull requests and releases. Tests that require a license skip automatically. No LibXL secrets are needed on GitHub.
 
-```bash
-docker compose build
-LIBXL_LICENSE_NAME="Your Name" LIBXL_LICENSE_KEY="your-key" docker compose up
-```
-
-GitHub Actions runs the trial suite on branches and pull requests when both secrets are absent. For full coverage, set `LIBXL_LICENSE_NAME` and `LIBXL_LICENSE_KEY` in Actions secrets. A partial or invalid pair fails CI. Tag builds and releases require a valid license.
-
-Keep local credentials in the ignored `.env` file. Docker Compose passes them at runtime. Never commit credentials or pass them as Docker build arguments.
+For full coverage, set `LIBXL_LICENSE_NAME` and `LIBXL_LICENSE_KEY` in the local, ignored `.env` file and run `docker compose up`. Docker Compose passes them at runtime. Never commit credentials or pass them as Docker build arguments.
 
 #### 2b. Manual Build on Linux
 

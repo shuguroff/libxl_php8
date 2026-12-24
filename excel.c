@@ -4210,6 +4210,42 @@ EXCEL_METHOD(Sheet, groupCols)
 }
 /* }}} */
 
+#if LIBXL_VERSION >= 0x05030000
+static void php_excel_outline_level(INTERNAL_FUNCTION_PARAMETERS, zend_bool row)
+{
+	SheetHandle sheet;
+	BookHandle book;
+	zend_long index;
+	int limit;
+
+	if (zend_parse_parameters(ZEND_NUM_ARGS(), "l", &index) == FAILURE) {
+		RETURN_FALSE;
+	}
+
+	SHEET_AND_BOOK_FROM_OBJECT(sheet, book, getThis());
+	if (xlBookBiffVersion(book) == 0) {
+		limit = row ? 1048576 : 16384;
+	} else {
+		limit = row ? 65536 : 256;
+	}
+	if (index < 0 || index >= limit) {
+		RETURN_FALSE;
+	}
+
+	RETURN_LONG(row ? xlSheetRowOutlineLevel(sheet, (int)index) : xlSheetColOutlineLevel(sheet, (int)index));
+}
+
+EXCEL_METHOD(Sheet, rowOutlineLevel)
+{
+	php_excel_outline_level(INTERNAL_FUNCTION_PARAM_PASSTHRU, 1);
+}
+
+EXCEL_METHOD(Sheet, colOutlineLevel)
+{
+	php_excel_outline_level(INTERNAL_FUNCTION_PARAM_PASSTHRU, 0);
+}
+#endif
+
 /* {{{ proto void ExcelSheet::clear(int row_s, int row_e, int col_s, int col_e)
 	Clear cells in specified area. */
 EXCEL_METHOD(Sheet, clear)
@@ -8671,6 +8707,10 @@ zend_function_entry excel_funcs_sheet[] = {
 	EXCEL_ME(Sheet, splitSheet, arginfo_Sheet_splitSheet, 0)
 	EXCEL_ME(Sheet, groupRows, arginfo_Sheet_groupRows, 0)
 	EXCEL_ME(Sheet, groupCols, arginfo_Sheet_groupCols, 0)
+#if LIBXL_VERSION >= 0x05030000
+	EXCEL_ME(Sheet, rowOutlineLevel, arginfo_Sheet_rowHidden, 0)
+	EXCEL_ME(Sheet, colOutlineLevel, arginfo_Sheet_colHidden, 0)
+#endif
 	EXCEL_ME(Sheet, clear, arginfo_Sheet_clear, 0)
 	EXCEL_ME(Sheet, copy, arginfo_Sheet_copy, 0)
 	EXCEL_ME(Sheet, firstRow, arginfo_Sheet_firstRow, 0)

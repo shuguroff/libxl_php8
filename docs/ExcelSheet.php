@@ -696,6 +696,22 @@ class ExcelSheet
 	} // groupRows
 
 	/**
+	 * @since LibXL 5.3.0
+	 * @return int|false Outline level of a zero-based row, or false for an invalid index.
+	 */
+	public function rowOutlineLevel($row)
+	{
+	}
+
+	/**
+	 * @since LibXL 5.3.0
+	 * @return int|false Outline level of a zero-based column, or false for an invalid index.
+	 */
+	public function colOutlineLevel($col)
+	{
+	}
+
+	/**
 	* Returns whether the sheet is centered horizontally when printed
 	*
 	* @see ExcelSheet::vcenter()

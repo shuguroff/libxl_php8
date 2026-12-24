@@ -14,6 +14,10 @@ $sheet->groupRows(1, 3);
 $sheet->groupRows(4, 6);
 $sheet->groupCols(1, 2);
 
+if (method_exists($sheet, 'rowOutlineLevel')) {
+    printf("Row 2 level %d, column 1 level %d\n", $sheet->rowOutlineLevel(2), $sheet->colOutlineLevel(1));
+}
+
 $sheet->setGroupSummaryBelow(true);
 $sheet->setGroupSummaryRight(true);
 

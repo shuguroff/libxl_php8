@@ -61,7 +61,7 @@ static long xlFormatBorderColor(FormatHandle f)
 #define EXCEL_MAX_ROTATION      180  /* Maximum text rotation angle */
 #define EXCEL_ROTATION_VERTICAL 255  /* Special value: vertical text */
 
-#define PHP_EXCEL_VERSION "1.4.0"
+#define PHP_EXCEL_VERSION "1.5.0"
 
 #ifdef COMPILE_DL_EXCEL
 ZEND_GET_MODULE(excel)

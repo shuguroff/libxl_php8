@@ -7,8 +7,8 @@ on:
   pull_request:
 
 env:
-  LIBXL_VERSION: 5.2.0.1
-  LIBXL_SHA256: 447431d3046869428bf7182356bab1cfc04ef04e14eaf7118cc4193faadc53ae
+  LIBXL_VERSION: 5.3.1
+  LIBXL_SHA256: 383638ba7575b2ef9a0ead0953ae09f3fc69634615cb1b934cefdb985fd525ff
 
 jobs:
   validate:
@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           missing=0
-          for file in docs/*.php tests/*.phpt; do
+          for file in docs/*.php tests/*.phpt tests/*.jpg; do
             name=$(basename "$file")
             if ! grep -Fq "name=\"$name\"" package.xml; then
               echo "::error file=package.xml::Missing $file"
@@ -51,11 +51,22 @@ jobs:
       fail-fast: false
       matrix:
         php: ['7.4', '8.2', '8.3', '8.4', '8.5']
+        libxl: ['5.3.1']
+        include:
+          - php: '8.3'
+            libxl: '5.3.0'
+            sha256: 0131b74c06e2d900d5a9c1357bd52f7a1f8bc2eb445f3c9cd18c502efcf62c51
+          - php: '8.3'
+            libxl: '5.2.0.1'
+            sha256: 447431d3046869428bf7182356bab1cfc04ef04e14eaf7118cc4193faadc53ae
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Download pinned LibXL
+        env:
+          LIBXL_VERSION: ${{ matrix.libxl }}
+          LIBXL_SHA256: ${{ matrix.sha256 || env.LIBXL_SHA256 }}
         shell: bash
         run: |
           archive="libxl-lin-${LIBXL_VERSION}.tar.gz"
@@ -73,6 +84,14 @@ jobs:
         run: |
           docker run --rm --entrypoint sh libxl-php:${{ matrix.php }} -c \
             'test ! -e /usr/src/libxl_php8/.env && test ! -e /usr/src/libxl_php8/.git'
+
+      - name: Verify header and runtime versions
+        run: |
+          docker run --rm libxl-php:${{ matrix.php }} php -r '
+            $parts = array_pad(explode(".", $argv[1]), 4, 0);
+            $expected = sprintf("%02x%02x%02x%02x", ...$parts);
+            exit(sprintf("%08x", LIBXL_VERSION) === $expected && (new ExcelBook)->version() === LIBXL_VERSION ? 0 : 1);
+          ' "${{ matrix.libxl }}"
 
       - name: Run PHPT suite
         env:

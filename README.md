@@ -22,6 +22,7 @@ This is a modernized fork with **PHP 7.4+ and 8.x support** and compatibility wi
   - Named constants for formatting limits
 
 - **LibXL 5.x Compatibility:**
+  - Added fractional font sizes, outline levels and load progress with LibXL 5.3.0+
   - Fixed `const char**` type incompatibility in `xlFilterColumnGetCustomFilter`
   - Added LibXL 5.2.0 API wrappers for data validations, table filters, and AutoFilter sort levels
 
@@ -61,7 +62,32 @@ This project is based on the work of many contributors:
 ## Requirements
 
 - PHP 7.4+
-- [LibXL](http://www.libxl.com/) 3.6.0+ (tested up to 5.x; commercial library, trial version available)
+- [LibXL](http://www.libxl.com/) 3.6.0+ (tested through 5.3.1; commercial library, trial version available)
+
+## LibXL 5.3 features
+
+Use LibXL 5.3.1 for the data validation and conditional formatting fixes. Rebuild the extension with headers and a shared library from the same SDK. The font ABI changed in 5.3.0. An older extension can corrupt memory if only the shared library is upgraded.
+
+```php
+$book = new ExcelBook(null, null, true);
+$book->setLoadCallback(function (int $percent) {
+    printf("%d%%\n", $percent);
+}, 10240);
+
+if ($book->loadFile('report.xlsx')) {
+    $book->setDefaultFont('Arial', 11.5);
+    $font = $book->addFont();
+    $font->size(12.5);
+    $sheet = $book->getSheet(0);
+    echo $sheet->rowOutlineLevel(2), ' ', $sheet->colOutlineLevel(1);
+}
+$book->setLoadCallback(null);
+```
+
+- `ExcelFont::size()` and `getDefaultFont()['font_size']` return integers for whole sizes and floats for fractional sizes.
+- Outline levels use zero-based indices. Invalid indices return `false`. Empty XLSX rows can report level zero before saving.
+- `setLoadCallback(?callable $callback, int $stepBytes = 10240)` registers a synchronous handler for the book. Use a positive step up to INT_MAX. Passing `null` disables it. Accessing the loading book from its handler raises `ExcelException`. A thrown exception stops further notifications and propagates after LibXL returns. The native load can still complete.
+- Progress depends on the format and the loader. Both `load()` and `loadFile()` read from memory. XLS may produce no events, and XLSX may finish below 100%. Check the load result for success.
 
 ## Installation
 
@@ -82,13 +108,13 @@ pie install shuguroff/libxl-php \
 Download the `.tgz` package from [GitHub Releases](https://github.com/shuguroff/libxl_php8/releases) and install:
 
 ```bash
-pecl install https://github.com/shuguroff/libxl_php8/releases/download/1.4.0/excel-1.4.0.tgz
+pecl install https://github.com/shuguroff/libxl_php8/releases/download/1.5.0/excel-1.5.0.tgz
 ```
 
 If you need to pass configure options:
 
 ```bash
-pecl install excel-1.4.0.tgz --configureoptions \
+pecl install excel-1.5.0.tgz --configureoptions \
     'with-libxl-incdir="/opt/libxl/include_c" with-libxl-libdir="/opt/libxl/lib64"'
 ```
 
@@ -107,9 +133,9 @@ Requires [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
 
 ```bash
 # Download LibXL for Linux (x86_64)
-curl -L -o libxl.tar.gz "https://www.libxl.com/download/libxl-lin-5.2.0.1.tar.gz"
+curl -L -o libxl.tar.gz "https://www.libxl.com/download/libxl-lin-5.3.1.tar.gz"
 tar -xzf libxl.tar.gz
-mv libxl-5.2.0.1 libxl
+mv libxl-5.3.1.0 libxl
 rm libxl.tar.gz
 
 # Build and test on a specific PHP version
@@ -145,9 +171,9 @@ sudo dnf install php-devel libxml2-devel make gcc
 Download and install LibXL:
 
 ```bash
-curl -L -o libxl.tar.gz "https://www.libxl.com/download/libxl-lin-5.2.0.1.tar.gz"
+curl -L -o libxl.tar.gz "https://www.libxl.com/download/libxl-lin-5.3.1.tar.gz"
 tar -xzf libxl.tar.gz
-sudo mv libxl-5.2.0.1 /opt/libxl
+sudo mv libxl-5.3.1.0 /opt/libxl
 rm libxl.tar.gz
 
 # Make the library available system-wide
@@ -201,9 +227,9 @@ phpize --version
 Download and extract LibXL for macOS:
 
 ```bash
-curl -L -o libxl.tar.gz "https://www.libxl.com/download/libxl-mac-5.2.0.1.tar.gz"
+curl -L -o libxl.tar.gz "https://www.libxl.com/download/libxl-mac-5.3.1.tar.gz"
 tar -xzf libxl.tar.gz
-mv libxl-5.2.0.1 libxl-mac
+mv libxl-mac-5.3.1 libxl-mac
 rm libxl.tar.gz
 ```
 
@@ -267,10 +293,9 @@ docker compose up php83
 **Manual (native):**
 
 ```bash
-make clean
-phpize --clean
+# Start from a clean source checkout with the SDK installed outside the source tree
 phpize
-./configure --with-libxl-incdir=/path/to/libxl/include_c \
+./configure --with-excel --with-libxl-incdir=/path/to/libxl/include_c \
             --with-libxl-libdir=/path/to/libxl/lib
 make
 make install

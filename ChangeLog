@@ -1,3 +1,11 @@
+[2026-12-24] - Version 1.5.0
+	* Support LibXL 5.3.0 and 5.3.1 with the new double font size ABI
+	* Keep integer results for whole sizes and reject mismatched pre/post-5.3 libraries
+	* Sheet: rowOutlineLevel(), colOutlineLevel()
+	* Book: setLoadCallback() with per-workbook progress handlers
+	* Test conditional formatting, data validation, selection ranges and unsorted filters
+	* Test LibXL 5.2.0.1 and 5.3.0 alongside 5.3.1 in CI
+
 [2026-08-09] - Version 1.4.0
 	* LibXL 4.0.0–5.2.0 API support
 	* Sheet: dataValidationSize(), dataValidation(), isAutoFilter()

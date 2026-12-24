@@ -83,6 +83,7 @@ Demonstrates cell merging:
 Row and column grouping (outlining):
 - Grouping rows (e.g., 1-3, 4-6)
 - Grouping columns
+- Reading row and column outline levels with LibXL 5.3.0+
 - Setting summary position (below/above, right/left)
 
 **Output:** `grouping.xls`
@@ -121,7 +122,7 @@ Cell formatting options:
 
 Custom font settings:
 - Font families (Arial, Times New Roman, Courier New, Verdana, Georgia)
-- Font sizes
+- Font sizes, including fractional sizes with LibXL 5.3.0+
 - Bold, italic styles
 - Underline styles
 - Font colors

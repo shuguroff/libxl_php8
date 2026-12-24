@@ -146,9 +146,34 @@ jobs:
             echo "ExcelBook was created with a mismatched LibXL", PHP_EOL;
             exit(1);'
 
+  pecl-install:
+    # PEAR forwards only the configure options declared in package.xml. Install the package as README documents it.
+    name: Install the PECL package with pecl
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Download pinned LibXL
+        shell: bash
+        run: |
+          archive="libxl-lin-${LIBXL_VERSION}.tar.gz"
+          curl --fail --location --retry 3 --output "$archive" \
+            "https://www.libxl.com/download/$archive"
+          echo "${LIBXL_SHA256}  $archive" | sha256sum --check --strict
+          mkdir libxl
+          tar -xzf "$archive" -C libxl --strip-components=1
+          test -f libxl/include_c/libxl.h && test -f libxl/lib64/libxl.so
+
+      - name: Install with and without --configureoptions
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/libxl:/libxl:ro" php:8.3-cli \
+            sh /src/.github/scripts/check-pecl-install.sh
+
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [validate, test, abi-guard]
+    needs: [validate, test, abi-guard, pecl-install]
     runs-on: ubuntu-latest
     permissions:
       contents: write

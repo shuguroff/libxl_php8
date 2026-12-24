@@ -63,7 +63,7 @@ static long xlFormatBorderColor(FormatHandle f)
 #define EXCEL_MIN_FONT_SIZE     1    /* Smallest font size Excel accepts */
 #define EXCEL_MAX_FONT_SIZE     409  /* Largest font size Excel accepts */
 
-#define PHP_EXCEL_VERSION "1.5.0"
+#define PHP_EXCEL_VERSION "1.5.1"
 
 #ifdef COMPILE_DL_EXCEL
 ZEND_GET_MODULE(excel)

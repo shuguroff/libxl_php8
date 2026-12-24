@@ -19,10 +19,10 @@ Numbers, etc...
     <email>ilia@ilia.ws</email>
     <active>yes</active>
   </lead>
-  <date>2026-12-24</date>
+  <date>2026-12-25</date>
   <version>
-    <release>1.5.0</release>
-    <api>1.5.0</api>
+    <release>1.5.1</release>
+    <api>1.5.1</api>
   </version>
   <stability>
     <release>stable</release>
@@ -30,12 +30,9 @@ Numbers, etc...
   </stability>
   <license uri="http://www.php.net/license/3_01.txt">PHP</license>
   <notes>
-   Version 1.5.0
-   - Support LibXL through 5.3.1, including fractional font sizes
-   - ExcelSheet: rowOutlineLevel(), colOutlineLevel()
-   - ExcelBook: setLoadCallback() for synchronous load progress
-   - Font sizes outside Excel's 1..409 range are rejected
-   - Rebuild the extension with matching LibXL headers and library when upgrading
+   Version 1.5.1
+   - pecl install accepts the LibXL include and library dirs via --configureoptions
+   - Without options, pecl looks for LibXL in /opt/libxl, then /usr/local and /usr
   </notes>
   <contents>
     <dir name="/">
@@ -256,5 +253,7 @@ Numbers, etc...
   </dependencies>
   <providesextension>excel</providesextension>
   <extsrcrelease>
+    <configureoption name="with-libxl-incdir" prompt="LibXL C include dir" default="/opt/libxl/include_c" />
+    <configureoption name="with-libxl-libdir" prompt="LibXL library dir" default="/opt/libxl/lib64" />
   </extsrcrelease>
 </package>

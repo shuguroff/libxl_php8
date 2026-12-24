@@ -1,6 +1,7 @@
 --TEST--
 ExcelSheet::firstFilledRow/lastFilledRow/firstFilledCol/lastFilledCol
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php
 if (!extension_loaded('excel')) die('skip excel extension not loaded');
 if (!method_exists('ExcelSheet', 'firstFilledRow')) die('skip LibXL < 3.9.1');

@@ -1,6 +1,7 @@
 --TEST--
 Crash fixes: empty picture file, non-object format args, cellFormat book handle, getError
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php if (!extension_loaded('excel')) die('skip excel extension not loaded'); ?>
 --FILE--
 <?php

@@ -1,6 +1,7 @@
 --TEST--
 Test the ExcelSheet::mergeSize(), ExcelSheet::merge(), ExcelSheet::delMergeByIndex() methods introduced in libxl 3.6.0.
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php if (!extension_loaded("excel") || !in_array('mergeSize', get_class_methods('ExcelSheet'))) print "skip"; ?>
 --FILE--
 <?php 

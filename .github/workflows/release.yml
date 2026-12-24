@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           missing=0
-          for file in docs/*.php tests/*.phpt tests/*.jpg; do
+          for file in docs/*.php tests/*.phpt tests/*.inc tests/*.jpg; do
             name=$(basename "$file")
             if ! grep -Fq "name=\"$name\"" package.xml; then
               echo "::error file=package.xml::Missing $file"
@@ -93,21 +93,83 @@ jobs:
             exit(sprintf("%08x", LIBXL_VERSION) === $expected && (new ExcelBook)->version() === LIBXL_VERSION ? 0 : 1);
           ' "${{ matrix.libxl }}"
 
-      - name: Run PHPT suite
+      # Tests that need a license skip themselves on trial builds, so make sure the key works.
+      - name: Verify LibXL license
         env:
           LIBXL_LICENSE_NAME: ${{ secrets.LIBXL_LICENSE_NAME }}
           LIBXL_LICENSE_KEY: ${{ secrets.LIBXL_LICENSE_KEY }}
         run: |
           test -n "$LIBXL_LICENSE_NAME"
           test -n "$LIBXL_LICENSE_KEY"
+          docker run --rm -e LIBXL_LICENSE_NAME -e LIBXL_LICENSE_KEY libxl-php:${{ matrix.php }} sh -c '
+            printf "excel.license_name=\"%s\"\nexcel.license_key=\"%s\"\n" "$LIBXL_LICENSE_NAME" "$LIBXL_LICENSE_KEY" \
+              > /usr/local/etc/php/conf.d/zz-excel-license.ini
+            php -r "exit((new ExcelBook())->addSheet(\"license\")->isLicensed() ? 0 : 1);"'
+
+      - name: Run PHPT suite
+        env:
+          LIBXL_LICENSE_NAME: ${{ secrets.LIBXL_LICENSE_NAME }}
+          LIBXL_LICENSE_KEY: ${{ secrets.LIBXL_LICENSE_KEY }}
+        run: |
           docker run --rm \
             -e LIBXL_LICENSE_NAME \
             -e LIBXL_LICENSE_KEY \
             libxl-php:${{ matrix.php }}
 
+  abi-guard:
+    # Upgrading only the shared library across 5.3.0 changes the font ABI. The extension must refuse to run.
+    name: Reject LibXL ${{ matrix.runtime }} with ${{ matrix.build }} headers
+    needs: validate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: 5.2.0.1
+            build_sha256: 447431d3046869428bf7182356bab1cfc04ef04e14eaf7118cc4193faadc53ae
+            runtime: 5.3.1
+            runtime_sha256: 383638ba7575b2ef9a0ead0953ae09f3fc69634615cb1b934cefdb985fd525ff
+          - build: 5.3.1
+            build_sha256: 383638ba7575b2ef9a0ead0953ae09f3fc69634615cb1b934cefdb985fd525ff
+            runtime: 5.2.0.1
+            runtime_sha256: 447431d3046869428bf7182356bab1cfc04ef04e14eaf7118cc4193faadc53ae
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download both LibXL SDKs
+        shell: bash
+        run: |
+          fetch() {
+            archive="$RUNNER_TEMP/libxl-lin-$1.tar.gz"
+            curl --fail --location --retry 3 --output "$archive" \
+              "https://www.libxl.com/download/libxl-lin-$1.tar.gz"
+            echo "$2  $archive" | sha256sum --check --strict
+            mkdir "$3"
+            tar -xzf "$archive" -C "$3" --strip-components=1
+            test -f "$3/include_c/libxl.h" && test -f "$3/lib64/libxl.so"
+          }
+          fetch "${{ matrix.build }}" "${{ matrix.build_sha256 }}" libxl
+          fetch "${{ matrix.runtime }}" "${{ matrix.runtime_sha256 }}" "$RUNNER_TEMP/runtime"
+
+      - name: Build with LibXL ${{ matrix.build }}
+        run: docker build --build-arg PHP_VERSION=8.3 --tag libxl-php:abi .
+
+      - name: Run with LibXL ${{ matrix.runtime }}
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/runtime/lib64:/opt/libxl/lib64:ro" libxl-php:abi php -r '
+            try {
+              new ExcelBook();
+            } catch (ExcelException $e) {
+              echo $e->getMessage(), PHP_EOL;
+              exit(strpos($e->getMessage(), "Incompatible LibXL") === 0 ? 0 : 1);
+            }
+            echo "ExcelBook was created with a mismatched LibXL", PHP_EOL;
+            exit(1);'
+
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [validate, test]
+    needs: [validate, test, abi-guard]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -1,6 +1,7 @@
 --TEST--
 ExcelSheet::dataValidationSize() and dataValidation()
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php
 if (!extension_loaded('excel')) die('skip excel extension not loaded');
 if (!method_exists('ExcelSheet', 'dataValidation')) die('skip ExcelSheet::dataValidation() not available (LibXL < 5.2.0)');

@@ -1,6 +1,7 @@
 --TEST--
 Test the SKIP_NULLS options, that skips null when writing data
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php if (!extension_loaded("excel")) print "skip"; ?>
 --FILE--
 <?php 

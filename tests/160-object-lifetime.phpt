@@ -1,6 +1,7 @@
 --TEST--
 Child objects keep ExcelBook alive and reject stale LibXL handles
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php
 if (!extension_loaded('excel')) die('skip excel extension not loaded');
 if (LIBXL_VERSION < 0x05010000) die('skip requires LibXL >= 5.1.0');

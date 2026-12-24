@@ -3,6 +3,7 @@ LibXL licensed version vs trial version test
 --INI--
 date.timezone=America/Toronto
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php if (!extension_loaded("excel") || !ExcelBook::requiresKey()) print "skip"; ?>
 --FILE--
 <?php 

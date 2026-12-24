@@ -1,6 +1,7 @@
 --TEST--
 ExcelSheet: colFormat, rowFormat, setBorder
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php
 if (!extension_loaded('excel')) die('skip excel extension not loaded');
 if (!method_exists('ExcelSheet', 'colFormat')) die('skip ExcelSheet::colFormat() not available (LibXL < 4.5.0)');

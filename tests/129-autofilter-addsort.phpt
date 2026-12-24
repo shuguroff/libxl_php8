@@ -1,6 +1,7 @@
 --TEST--
 ExcelAutoFilter::addSort()
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php
 if (!extension_loaded('excel')) die('skip excel extension not loaded');
 if (!method_exists('ExcelAutoFilter', 'addSort')) die('skip ExcelAutoFilter::addSort() not available (LibXL < 4.0.0)');

@@ -1,6 +1,7 @@
 --TEST--
 A bug that casues numberic fields with custom formats to be dectected as dates
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php if (!extension_loaded("excel")) print "skip"; ?>
 --FILE--
 <?php 

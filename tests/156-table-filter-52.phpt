@@ -1,6 +1,7 @@
 --TEST--
 ExcelTable::isAutoFilter() and removeFilter()
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php
 if (!extension_loaded('excel')) die('skip excel extension not loaded');
 if (!method_exists('ExcelTable', 'removeFilter')) die('skip ExcelTable::removeFilter() not available (LibXL < 5.2.0)');

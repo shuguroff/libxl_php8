@@ -24,7 +24,7 @@ var_dump($cftg instanceof ExcelConditionalFormatting);
 $cftg->addRule(ExcelConditionalFormatting::CFORMAT_CONTAINSTEXT, $cf, '=A2="test"');
 
 // Save and reload to verify persistence
-$file = tempnam(sys_get_temp_dir(), 'libxl') . '.xlsx';
+$file = __DIR__ . '/154-book-sheet-condformat.xlsx';
 $book->save($file);
 
 $book2 = new ExcelBook(null, null, true);
@@ -50,6 +50,8 @@ var_dump($book3->getSheet(0)->conditionalFormattingSize() === 0);
 unlink($file);
 echo "OK\n";
 ?>
+--CLEAN--
+<?php @unlink(__DIR__ . '/154-book-sheet-condformat.xlsx'); ?>
 --EXPECT--
 int(0)
 bool(true)

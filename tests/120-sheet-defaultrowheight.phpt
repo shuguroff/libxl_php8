@@ -1,6 +1,7 @@
 --TEST--
 ExcelSheet::defaultRowHeight() and setDefaultRowHeight()
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php
 if (!extension_loaded('excel')) die('skip excel extension not loaded');
 if (!method_exists('ExcelSheet', 'defaultRowHeight')) die('skip ExcelSheet::defaultRowHeight() not available');

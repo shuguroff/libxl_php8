@@ -1,6 +1,7 @@
 --TEST--
 ExcelBook: addFormatFromStyle, ExcelSheet: setColPx/setRowPx
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php
 if (!extension_loaded('excel')) die('skip excel extension not loaded');
 if (!method_exists('ExcelBook', 'addFormatFromStyle')) die('skip ExcelBook::addFormatFromStyle() not available (LibXL < 4.2.0)');

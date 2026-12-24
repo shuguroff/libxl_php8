@@ -3,6 +3,7 @@ Column/Row insertion/removal
 --INI--
 date.timezone=America/Toronto
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php if (!extension_loaded("excel")) print "skip"; ?>
 --FILE--
 <?php 

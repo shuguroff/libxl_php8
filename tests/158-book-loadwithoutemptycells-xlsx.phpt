@@ -1,6 +1,7 @@
 --TEST--
 ExcelBook::loadWithoutEmptyCells() loads xlsx files
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php
 if (!extension_loaded('excel')) die('skip excel extension not loaded');
 if (!defined('LIBXL_VERSION') || LIBXL_VERSION < 0x05020000) die('skip LibXL 5.2.0+ required');

@@ -73,6 +73,7 @@ Numbers, etc...
 
       <dir name="tests">
 		<file name="phplogo.jpg" role="test" />
+		<file name="skipif_license.inc" role="test" />
 		<file name="000.phpt" role="test" />
 		<file name="001.phpt" role="test" />
 		<file name="002.phpt" role="test" />
@@ -236,6 +237,7 @@ Numbers, etc...
 		<file name="165-font-size-range.phpt" role="test" />
 		<file name="166-load-callback-exit.phpt" role="test" />
 		<file name="167-load-callback-fatal.phpt" role="test" />
+		<file name="168-richstring-font-size.phpt" role="test" />
 		<file name="dateunpack_overflow_bug.phpt" role="test" />
 		<file name="number_format_bug.phpt" role="test" />
 		<file name="write_read_row_bug.phpt" role="test" />

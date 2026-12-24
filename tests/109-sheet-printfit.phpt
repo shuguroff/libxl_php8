@@ -1,6 +1,7 @@
 --TEST--
 ExcelSheet print fit methods tests
 --SKIPIF--
+<?php include __DIR__ . '/skipif_license.inc'; ?>
 <?php if (!extension_loaded('excel')) die('skip excel extension not loaded'); ?>
 --FILE--
 <?php

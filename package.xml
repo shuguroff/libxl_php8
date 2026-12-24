@@ -232,6 +232,7 @@ Numbers, etc...
 		<file name="158-book-loadwithoutemptycells-xlsx.phpt" role="test" />
 		<file name="159-crash-fixes.phpt" role="test" />
 		<file name="160-object-lifetime.phpt" role="test" />
+		<file name="161-font-size.phpt" role="test" />
 		<file name="dateunpack_overflow_bug.phpt" role="test" />
 		<file name="number_format_bug.phpt" role="test" />
 		<file name="write_read_row_bug.phpt" role="test" />

@@ -21,6 +21,8 @@
 #endif
 
 #include "libxl.h"
+#include <limits.h>
+#include <math.h>
 #include <stdlib.h>
 
 #include "php.h"
@@ -207,6 +209,13 @@ static zend_object *excel_object_new_book(zend_class_entry *class_type)
 	intern->book = xlCreateBook();
 	intern->generation = 1;
 	intern->std.handlers = &excel_object_handlers_book;
+
+	/* LibXL 5.3 changed the font ABI without renaming its symbols. */
+	if (intern->book && (xlBookVersion(intern->book) >= 0x05030000) != (LIBXL_VERSION >= 0x05030000)) {
+		xlBookRelease(intern->book);
+		intern->book = NULL;
+		zend_throw_exception(excel_ce_exception, "Incompatible LibXL font ABI. Rebuild excel with the installed LibXL headers and library.", 0);
+	}
 
 	return &intern->std;
 }
@@ -1174,6 +1183,17 @@ EXCEL_METHOD(Book, getActiveSheet)
 }
 /* }}} */
 
+#if LIBXL_VERSION >= 0x05030000
+static void php_excel_font_size(zval *result, double size)
+{
+	if (size >= INT_MIN && size <= INT_MAX && size == (int)size) {
+		ZVAL_LONG(result, (int)size);
+	} else {
+		ZVAL_DOUBLE(result, size);
+	}
+}
+#endif
+
 /* {{{ proto array ExcelBook::getDefaultFont()
 	Get the default font. */
 EXCEL_METHOD(Book, getDefaultFont)
@@ -1181,7 +1201,12 @@ EXCEL_METHOD(Book, getDefaultFont)
 	BookHandle book;
 	zval *object = getThis();
 	const char *font;
+#if LIBXL_VERSION >= 0x05030000
+	double font_size;
+	zval size;
+#else
 	int font_size;
+#endif
 
 	if (ZEND_NUM_ARGS()) {
 		RETURN_FALSE;
@@ -1195,20 +1220,30 @@ EXCEL_METHOD(Book, getDefaultFont)
 
 	array_init(return_value);
 	add_assoc_string(return_value, "font", (char *)font);
+#if LIBXL_VERSION >= 0x05030000
+	php_excel_font_size(&size, font_size);
+	add_assoc_zval(return_value, "font_size", &size);
+#else
 	add_assoc_long(return_value, "font_size", font_size);
+#endif
 }
 /* }}} */
 
-/* {{{ proto void ExcelBook::setDefaultFont(string font, int font_size)
+/* {{{ proto void ExcelBook::setDefaultFont(string font, int|float font_size)
 	Set the default font, and size. */
 EXCEL_METHOD(Book, setDefaultFont)
 {
 	BookHandle book;
 	zval *object = getThis();
-	zend_long font_size;
 	zend_string *font_zs = NULL;
 
+#if LIBXL_VERSION >= 0x05030000
+	double font_size;
+	if (zend_parse_parameters(ZEND_NUM_ARGS(), "Sd", &font_zs, &font_size) == FAILURE || !isfinite(font_size) || font_size < 1) {
+#else
+	zend_long font_size;
 	if (zend_parse_parameters(ZEND_NUM_ARGS(), "Sl", &font_zs, &font_size) == FAILURE || font_size < 1) {
+#endif
 		RETURN_FALSE;
 	}
 
@@ -1216,7 +1251,7 @@ EXCEL_METHOD(Book, setDefaultFont)
 
 	BOOK_FROM_OBJECT(book, object);
 
-	xlBookSetDefaultFont(book, ZSTR_VAL(font_zs), (int)font_size);
+	xlBookSetDefaultFont(book, ZSTR_VAL(font_zs), font_size);
 }
 /* }}} */
 
@@ -1942,15 +1977,20 @@ EXCEL_METHOD(Book, clear)
 /* }}} */
 #endif
 
-/* {{{ proto int ExcelFont::size([int size])
+/* {{{ proto int|float ExcelFont::size([int|float size])
 	Get or set the font size */
 EXCEL_METHOD(Font, size)
 {
 	zval *object = getThis();
 	FontHandle font;
+#if LIBXL_VERSION >= 0x05030000
+	double size = -1;
+	if (zend_parse_parameters(ZEND_NUM_ARGS(), "|d", &size) == FAILURE || !isfinite(size)) {
+#else
 	zend_long size = -1;
 
 	if (zend_parse_parameters(ZEND_NUM_ARGS(), "|l", &size) == FAILURE) {
+#endif
 		RETURN_FALSE;
 	}
 
@@ -1960,7 +2000,11 @@ EXCEL_METHOD(Font, size)
 		xlFontSetSize(font, size);
 	}
 
+#if LIBXL_VERSION >= 0x05030000
+	php_excel_font_size(return_value, xlFontSize(font));
+#else
 	RETURN_LONG(xlFontSize(font));
+#endif
 }
 /* }}} */
 

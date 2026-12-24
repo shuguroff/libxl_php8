@@ -229,7 +229,7 @@ class ExcelBook
 	* Get the default font
 	*
 	* @see ExcelBook::setDefaultFont()
-	* @return array with keys "font"(string) and "font_size"(int)
+	* @return array with keys "font"(string) and "font_size"(int|float, fractional sizes since LibXL 5.3.0)
 	*/
 	public function getDefaultFont()
 	{
@@ -464,7 +464,7 @@ class ExcelBook
 	*
 	* @see ExcelBook::getDefaultFont()
 	* @param string $font_name
-	* @param string $font_size
+	* @param int|float $font_size Fractional sizes require LibXL 5.3.0+
 	* @return void
 	*/
 	public function setDefaultFont($font_name, $font_size)

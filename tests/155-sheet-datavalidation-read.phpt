@@ -10,6 +10,7 @@ if (!method_exists('ExcelSheet', 'dataValidation')) die('skip ExcelSheet::dataVa
 $book = new ExcelBook(null, null, true);
 $sheet = $book->addSheet('Validations');
 
+if (LIBXL_VERSION >= 0x05030100 && $sheet->dataValidationSize() !== 0) echo "expected no validations\n";
 $sheet->write(0, 0, 'Qty');
 $sheet->write(0, 1, 'Ratio');
 
@@ -41,7 +42,8 @@ $book2 = new ExcelBook(null, null, true);
 var_dump($book2->loadFile($file));
 $sheet2 = $book2->getSheet(0);
 
-var_dump(is_int($sheet2->dataValidationSize()));
+$count = $sheet2->dataValidationSize();
+var_dump(LIBXL_VERSION >= 0x05030100 ? $count === 2 : is_int($count));
 
 $dv0 = $sheet2->dataValidation(0);
 var_dump(is_array($dv0));

@@ -3951,11 +3951,15 @@ EXCEL_METHOD(Sheet, applyFilter2)
 #endif
 
 #if LIBXL_VERSION >= 0x05010000
-/* Fix buggy macros in libxl.h v5.1.0 */
+/* The SDK aliases pointed to xlSheetConditionalFormatting until 5.3.1 and 5.3.0 respectively. */
+#if LIBXL_VERSION < 0x05030100
 #undef xlSheetRemoveConditionalFormatting
 #define xlSheetRemoveConditionalFormatting xlSheetRemoveConditionalFormattingA
+#endif
+#if LIBXL_VERSION < 0x05030000
 #undef xlSheetConditionalFormattingSize
 #define xlSheetConditionalFormattingSize xlSheetConditionalFormattingSizeA
+#endif
 
 /* {{{ proto ExcelConditionalFormatting|false ExcelSheet::conditionalFormatting(int index)
 	Returns a conditional formatting object at the specified index. */

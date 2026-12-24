@@ -25,6 +25,12 @@ $sheet->addSelectionRange('A1:B5');
 $range2 = $sheet->selectionRange();
 var_dump(is_string($range2));
 
+if (LIBXL_VERSION >= 0x05030000) {
+    foreach (['insertRow', 'insertCol', 'removeRow', 'removeCol'] as $method) {
+        if (!$sheet->$method(2, 2)) echo "$method failed\n";
+    }
+}
+
 // removeSelection
 $sheet->removeSelection();
 

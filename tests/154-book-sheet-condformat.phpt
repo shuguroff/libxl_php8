@@ -31,46 +31,29 @@ $book2 = new ExcelBook(null, null, true);
 $book2->loadFile($file);
 $sheet2 = $book2->getSheet(0);
 
-// Check conditionalFormatSize on book
-$cfSize = $book2->conditionalFormatSize();
-var_dump($cfSize >= 1);
+var_dump($book2->conditionalFormatSize() >= 1);
+var_dump($book2->conditionalFormat(0) instanceof ExcelConditionalFormat);
+var_dump($sheet2->conditionalFormattingSize() === 1);
+var_dump($sheet2->conditionalFormatting(0) instanceof ExcelConditionalFormatting);
 
-// Get conditional format by index
-if ($cfSize > 0) {
-    $cf2 = $book2->conditionalFormat(0);
-    var_dump($cf2 instanceof ExcelConditionalFormat);
-} else {
-    var_dump(true);
+if (LIBXL_VERSION >= 0x05030000) {
+    $book2->getSheet(0);
+    $book2->getSheet(0);
+    if ($sheet2->conditionalFormattingSize() !== 1) echo "duplicated formatting\n";
 }
-
-// Check conditionalFormattingSize on sheet
-$cftgSize = $sheet2->conditionalFormattingSize();
-var_dump($cftgSize >= 1);
-
-// Get conditional formatting by index
-if ($cftgSize > 0) {
-    $cftg2 = $sheet2->conditionalFormatting(0);
-    var_dump($cftg2 instanceof ExcelConditionalFormatting);
-
-    // Remove it
-    $removed = $sheet2->removeConditionalFormatting(0);
-    var_dump($removed);
-
-    // Size should decrease
-    var_dump($sheet2->conditionalFormattingSize() < $cftgSize);
-} else {
-    var_dump(true);
-    var_dump(true);
-    var_dump(true);
-}
+var_dump($sheet2->removeConditionalFormatting(0));
+var_dump($sheet2->conditionalFormattingSize() === 0);
+$book3 = new ExcelBook(null, null, true);
+var_dump($book3->load($book2->save()));
+var_dump($book3->getSheet(0)->conditionalFormattingSize() === 0);
 
 unlink($file);
 echo "OK\n";
 ?>
---CLEAN--
-<?php @unlink($file); ?>
 --EXPECT--
 int(0)
+bool(true)
+bool(true)
 bool(true)
 bool(true)
 bool(true)

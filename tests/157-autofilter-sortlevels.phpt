@@ -23,6 +23,13 @@ $sheet->write(2, 2, 'Rome');
 $af = $sheet->autoFilter();
 $af->setRef(0, 2, 0, 2);
 
+if (LIBXL_VERSION >= 0x05030000) {
+    $copy = new ExcelBook(null, null, true);
+    if ($af->sortLevels() !== 0 || !$copy->load($book->save()) || !$copy->getSheet(0)->isAutoFilter()) {
+        echo "unsorted filter did not survive reloading\n";
+    }
+}
+
 var_dump($af->addSort(1, true));
 var_dump($af->addSort(2, false));
 var_dump($af->sortLevels());
